@@ -45,7 +45,7 @@ function cycleType(current) {
 }
 
 // ── Modal detalle / edición ────────────────────────────────────────────────
-function WorkoutDetailModal({ workout, uid, onClose }) {
+export function WorkoutDetailModal({ workout, uid, onClose }) {
   const d   = workout.date?.toDate ? workout.date.toDate() : new Date(workout.date);
   const fmt = d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -398,7 +398,7 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
           {notesOpen && (
             <textarea
               className="input notes-textarea"
-              placeholder="¿Cómo te sentiste hoy? ¿Dormiste bien? Algo que quieras recordar..."
+              placeholder="¿Cómo te sentiste hoy? ¿Dormiste bien? ¿Algo que quieras recordar..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
