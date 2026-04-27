@@ -1,0 +1,50 @@
+/* ─── NOTES ACCORDION ────────────────────────────────────────────────────── */
+.notes-accordion {
+  border: none;
+}
+
+.notes-accordion-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.notes-accordion-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--accent);
+}
+
+.notes-has-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.notes-accordion-arrow {
+  color: var(--accent);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+
+.notes-arrow-open {
+  transform: rotate(180deg);
+}
+
+.notes-accordion .notes-textarea {
+  margin-top: 6px;
+  animation: slideDown 0.15s ease;
+}

@@ -1,0 +1,133 @@
+// src/components/ProfileSettings.jsx
+import { useUserPrefs } from "../hooks/useUserPrefs";
+import { LogOut, ChevronRight, Zap, Hash, Tag, ChevronDown, ChevronUp, Timer } from "lucide-react";
+
+function Toggle({ on, onToggle }) {
+  return (
+    <button
+      className={`toggle-switch ${on ? "toggle-on" : ""}`}
+      onClick={onToggle}
+      role="switch"
+      aria-checked={on}
+    >
+      <span className="toggle-thumb" />
+    </button>
+  );
+}
+
+export function ProfileSettings({ user, uid, onLogout }) {
+  const { prefs, setPref } = useUserPrefs(uid);
+
+  return (
+    <div className="section">
+      <h2 className="section-title">Perfil</h2>
+
+      {/* Tarjeta usuario */}
+      <div className="profile-card">
+        {user.photoURL && (
+          <img src={user.photoURL} alt="avatar" className="profile-avatar" referrerPolicy="no-referrer" />
+        )}
+        <div className="profile-info">
+          <span className="profile-name">{user.displayName ?? "Usuario"}</span>
+          <span className="profile-email">{user.email}</span>
+        </div>
+      </div>
+
+      {/* Preferencias */}
+      <div className="prefs-section">
+        <p className="prefs-section-title">Preferencias de Entrenamiento</p>
+
+        {/* Toggle principal — Funciones Avanzadas */}
+        <div className="pref-row">
+          <div className="pref-row-left">
+            <div className="pref-row-icon"><Zap size={16} /></div>
+            <div className="pref-row-text">
+              <span className="pref-row-label">Funciones Avanzadas</span>
+              <span className="pref-row-hint">
+                Activa métricas como RIR y tipos de serie (Calentamiento/Fallo)
+              </span>
+            </div>
+          </div>
+          <Toggle
+            on={prefs.advancedTracking}
+            onToggle={() => {
+              const next = !prefs.advancedTracking;
+              setPref("advancedTracking", next);
+              // Si se desactiva el padre, apagar también los hijos
+              if (!next) {
+                setPref("showRIR", false);
+                setPref("showSetType", false);
+                setPref("autoTimer", false);
+              }
+            }}
+          />
+        </div>
+
+        {/* Sub-toggles — solo visibles si advancedTracking está ON */}
+        {prefs.advancedTracking && (
+          <div className="pref-submenu">
+
+            {/* RIR */}
+            <div className="pref-row pref-subrow">
+              <div className="pref-row-left">
+                <div className="pref-row-icon pref-sub-icon"><Hash size={14} /></div>
+                <div className="pref-row-text">
+                  <span className="pref-row-label pref-sub-label">RIR (Reps In Reserve)</span>
+                  <span className="pref-row-hint">
+                    Registrá cuántas reps te quedaron en el tanque por serie
+                  </span>
+                </div>
+              </div>
+              <Toggle
+                on={prefs.showRIR}
+                onToggle={() => setPref("showRIR", !prefs.showRIR)}
+              />
+            </div>
+
+            {/* Tipo de serie */}
+            <div className="pref-row pref-subrow">
+              <div className="pref-row-left">
+                <div className="pref-row-icon pref-sub-icon"><Tag size={14} /></div>
+                <div className="pref-row-text">
+                  <span className="pref-row-label pref-sub-label">Tipo de Serie</span>
+                  <span className="pref-row-hint">
+                    Marcá cada serie como Normal, Calentamiento, Fallo o Drop-set
+                  </span>
+                </div>
+              </div>
+              <Toggle
+                on={prefs.showSetType}
+                onToggle={() => setPref("showSetType", !prefs.showSetType)}
+              />
+            </div>
+
+            {/* Auto-Timer */}
+            <div className="pref-row pref-subrow">
+              <div className="pref-row-left">
+                <div className="pref-row-icon pref-sub-icon"><Timer size={14} /></div>
+                <div className="pref-row-text">
+                  <span className="pref-row-label pref-sub-label">Timer Automático</span>
+                  <span className="pref-row-hint">
+                    Al tocar "+ Serie" el timer arranca solo con el último tiempo usado
+                  </span>
+                </div>
+              </div>
+              <Toggle
+                on={prefs.autoTimer}
+                onToggle={() => setPref("autoTimer", !prefs.autoTimer)}
+              />
+            </div>
+
+          </div>
+        )}
+      </div>
+
+      {/* Cerrar sesión */}
+      <button className="logout-btn" onClick={onLogout}>
+        <LogOut size={16} />
+        Cerrar sesión
+        <ChevronRight size={16} className="logout-chevron" />
+      </button>
+    </div>
+  );
+}
