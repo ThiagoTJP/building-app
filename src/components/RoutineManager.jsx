@@ -89,6 +89,24 @@ function AddExerciseModal({ exercises, alreadyAdded, onAdd, onClose }) {
   );
 }
 
+
+// Normaliza texto para comparación: minúsculas y sin tildes
+function normalize(str) {
+  return str
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+}
+
+// Busca un ejercicio por nombre exacto primero, luego insensible a tildes/mayúsculas
+function findExercise(exercises, name) {
+  return (
+    findExercise(exercises, name) ??
+    exercises.find((e) => normalize(e.name) === normalize(name))
+  );
+}
+
 // ── Card de plantilla ──────────────────────────────────────────────────────
 function TemplateCard({ template, exercises, onUse }) {
   const [expanded, setExpanded] = useState(false);
@@ -99,7 +117,7 @@ function TemplateCard({ template, exercises, onUse }) {
 
   // Resolver nombres a objetos ejercicio
   const resolved = template.exerciseNames.map((name) =>
-    exercises.find((e) => e.name === name)
+    findExercise(exercises, name)
   ).filter(Boolean);
 
   const handleUse = async () => {
@@ -136,16 +154,16 @@ function TemplateCard({ template, exercises, onUse }) {
         <div className="tpl-exercises">
           <ul className="tpl-ex-list">
             {template.exerciseNames.map((name, i) => {
-              const found = exercises.find((e) => e.name === name);
+              const found = findExercise(exercises, name);
               return (
                 <li key={i} className="tpl-ex-item">
                   {found ? (
                     <>
                       <span className="tpl-ex-cat">{found.category}</span>
-                      <span className="tpl-ex-name">{name}</span>
+                      <span className="tpl-ex-name">{found.name}</span>
                     </>
                   ) : (
-                    <span className="tpl-ex-name tpl-ex-missing">{name} <span className="tpl-missing-badge">pendiente</span></span>
+                    <span className="tpl-ex-name tpl-ex-missing">{name}</span>
                   )}
                 </li>
               );

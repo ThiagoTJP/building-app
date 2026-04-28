@@ -75,7 +75,7 @@ async function seedDefaultExercises(uid) {
   const batch = writeBatch(db);
   DEFAULT_EXERCISES.forEach((ex) => {
     const ref = doc(userCol(uid, "exercises"));
-    batch.set(ref, { name: ex.name, category: ex.category, isDefault: true, createdAt: Timestamp.now() });
+    batch.set(ref, { name: ex.name, originalName: ex.name, category: ex.category, isDefault: true, createdAt: Timestamp.now() });
   });
   await batch.commit();
 }

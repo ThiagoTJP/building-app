@@ -1,6 +1,6 @@
 // src/components/ProfileSettings.jsx
 import { useUserPrefs } from "../hooks/useUserPrefs";
-import { LogOut, ChevronRight, Zap, Hash, Tag, ChevronDown, ChevronUp, Timer } from "lucide-react";
+import { LogOut, ChevronRight, Zap, Hash, Tag, ChevronDown, ChevronUp, Timer, Flame, ArrowDownToLine, Minus } from "lucide-react";
 
 function Toggle({ on, onToggle }) {
   return (
@@ -91,8 +91,27 @@ export function ProfileSettings({ user, uid, onLogout }) {
                 <div className="pref-row-text">
                   <span className="pref-row-label pref-sub-label">Tipo de Serie</span>
                   <span className="pref-row-hint">
-                    Marcá cada serie como Normal, Calentamiento, Fallo o Drop-set
+                    Marcá cada serie con un tipo específico
                   </span>
+                  {/* Leyenda de íconos */}
+                  <div className="set-type-legend">
+                    <div className="set-type-legend-item">
+                      <span className="set-type-legend-icon" style={{ color: "var(--text-muted)" }}><Minus size={13} /></span>
+                      <span><strong>Normal</strong> — serie estándar</span>
+                    </div>
+                    <div className="set-type-legend-item">
+                      <span className="set-type-legend-icon" style={{ color: "#f97316" }}><Flame size={13} /></span>
+                      <span><strong>Calentamiento</strong> — peso bajo, antes de las series principales</span>
+                    </div>
+                    <div className="set-type-legend-item">
+                      <span className="set-type-legend-icon" style={{ color: "#ef4444" }}><Zap size={13} /></span>
+                      <span><strong>Fallo</strong> — llevás la serie hasta no poder más</span>
+                    </div>
+                    <div className="set-type-legend-item">
+                      <span className="set-type-legend-icon" style={{ color: "#3b82f6" }}><ArrowDownToLine size={13} /></span>
+                      <span><strong>Drop-set</strong> — bajás el peso y seguís sin descanso</span>
+                    </div>
+                  </div>
                 </div>
               </div>
               <Toggle
