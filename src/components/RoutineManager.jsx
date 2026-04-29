@@ -99,11 +99,12 @@ function normalize(str) {
     .trim();
 }
 
-// Busca un ejercicio por nombre exacto primero, luego insensible a tildes/mayúsculas
+// Busca un ejercicio por nombre exacto, luego normalizado, luego por originalName
 function findExercise(exercises, name) {
   return (
-    findExercise(exercises, name) ??
-    exercises.find((e) => normalize(e.name) === normalize(name))
+    exercises.find((e) => e.name === name) ??
+    exercises.find((e) => normalize(e.name) === normalize(name)) ??
+    exercises.find((e) => e.originalName && normalize(e.originalName) === normalize(name))
   );
 }
 
