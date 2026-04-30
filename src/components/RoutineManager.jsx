@@ -1,7 +1,7 @@
 // src/components/RoutineManager.jsx
 import { useState } from "react";
 import { useExercises, useRoutines } from "../hooks/useFirestore";
-import { CATEGORIES } from "../data/defaultExercises";
+import { CATEGORIES, DEFAULT_EXERCISES } from "../data/defaultExercises";
 import { TEMPLATES, LEVEL_COLORS } from "../constants/templates";
 import { Trash2, Plus, Loader, ChevronDown, ChevronUp, X, ChevronRight, Check, Sparkles } from "lucide-react";
 
@@ -158,14 +158,22 @@ function TemplateCard({ template, exercises, onUse }) {
               const found = findExercise(exercises, name);
               return (
                 <li key={i} className="tpl-ex-item">
-                  {found ? (
-                    <>
-                      <span className="tpl-ex-cat">{found.category}</span>
-                      <span className="tpl-ex-name">{found.name}</span>
-                    </>
-                  ) : (
-                    <span className="tpl-ex-name tpl-ex-missing">{name}</span>
-                  )}
+                  {(() => {
+                    // Categoría: primero del ejercicio en Firestore, si no del default hardcodeado
+                    const defaultEx = DEFAULT_EXERCISES.find((d) =>
+                      normalize(d.name) === normalize(name)
+                    );
+                    const category = found?.category ?? defaultEx?.category ?? "";
+                    const displayName = found?.name ?? name;
+                    return (
+                      <>
+                        {category && <span className="tpl-ex-cat">{category}</span>}
+                        <span className={`tpl-ex-name ${!found && !defaultEx ? "tpl-ex-missing" : ""}`}>
+                          {displayName}
+                        </span>
+                      </>
+                    );
+                  })()}
                 </li>
               );
             })}

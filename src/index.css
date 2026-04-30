@@ -41,6 +41,7 @@ body {
   height: 100dvh;
   max-width: 480px;
   margin: 0 auto;
+  overflow-x: hidden;
 }
 
 .app-header {
@@ -68,15 +69,17 @@ body {
 
 .header-title {
   font-family: 'Barlow Condensed', sans-serif;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--text);
+  white-space: nowrap;
 }
 
 .app-main {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 20px 16px;
   padding-bottom: calc(var(--nav-h) + 16px);
 }
@@ -111,7 +114,7 @@ body {
 .nav-item:hover:not(.active) { color: var(--text); }
 
 /* ─── SECTION ────────────────────────────────────────────────────────────── */
-.section { display: flex; flex-direction: column; gap: 16px; }
+.section { display: flex; flex-direction: column; gap: 16px; min-width: 0; overflow-x: hidden; }
 
 .section-title {
   font-family: 'Barlow Condensed', sans-serif;
@@ -144,7 +147,7 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 16px;
-  width: 100%;
+  overflow: hidden;
   min-width: 0;
 }
 
@@ -176,7 +179,7 @@ body {
 }
 
 .input:focus { border-color: var(--accent); }
-.input.small { padding: 8px 10px; font-size: 14px; }
+.input.small { padding: 8px 10px; font-size: 14px; min-width: 0; }
 .input.select { appearance: none; cursor: pointer; padding-right: 32px; }
 
 .select-wrap { position: relative; }
@@ -197,6 +200,8 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .set-number {
@@ -491,6 +496,7 @@ input[type="date"] { color-scheme: dark; }
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .exercise-block-title {
@@ -1363,7 +1369,7 @@ input[type="date"] { color-scheme: dark; }
   50%       { opacity: 0.6; transform: scale(0.85); }
 }
 
-.header-logo-img { width: 65px; height: 65px; object-fit: contain; }
+.header-logo-img { width: 30px; height: 30px; object-fit: contain; flex-shrink: 0; }
 
 /* ─── ROUTINE TABS ───────────────────────────────────────────────────────── */
 .routine-tabs {
@@ -1557,4 +1563,72 @@ input[type="date"] { color-scheme: dark; }
   transform: scale(1.12);
   background: var(--accent) !important;
   color: #000 !important;
+}
+
+/* ─── SET TYPE LEGEND (en ProfileSettings) ───────────────────────────────── */
+.set-type-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.set-type-legend-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.set-type-legend-icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  display: flex;
+}
+
+/* ─── PROFILE HEADER BUTTON ──────────────────────────────────────────────── */
+.profile-header-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3px 10px 3px 3px;
+  cursor: pointer;
+  transition: border-color 0.15s;
+  flex-shrink: 0;
+}
+
+.profile-header-btn:hover { border-color: var(--accent); }
+
+.profile-header-btn-active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+
+.profile-header-btn .user-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: none;
+  object-fit: cover;
+}
+
+.profile-header-label {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.profile-header-btn-active .profile-header-label {
+  color: var(--accent);
 }

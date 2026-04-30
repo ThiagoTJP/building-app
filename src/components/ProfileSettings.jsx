@@ -44,7 +44,7 @@ export function ProfileSettings({ user, uid, onLogout }) {
             <div className="pref-row-text">
               <span className="pref-row-label">Funciones Avanzadas</span>
               <span className="pref-row-hint">
-                Activa métricas como RIR y tipos de serie (Calentamiento/Fallo)
+                Activa métricas como RIR y tipos de serie (Calentamiento/Fallo).
               </span>
             </div>
           </div>
@@ -74,7 +74,7 @@ export function ProfileSettings({ user, uid, onLogout }) {
                 <div className="pref-row-text">
                   <span className="pref-row-label pref-sub-label">RIR (Reps In Reserve)</span>
                   <span className="pref-row-hint">
-                    Registrá cuántas reps te quedaron en el tanque por serie
+                    Registrá cuántas reps te quedaron en el tanque por serie.
                   </span>
                 </div>
               </div>
@@ -91,25 +91,25 @@ export function ProfileSettings({ user, uid, onLogout }) {
                 <div className="pref-row-text">
                   <span className="pref-row-label pref-sub-label">Tipo de Serie</span>
                   <span className="pref-row-hint">
-                    Marcá cada serie con un tipo específico
+                    Marcá cada serie con un tipo específico.
                   </span>
                   {/* Leyenda de íconos */}
                   <div className="set-type-legend">
                     <div className="set-type-legend-item">
                       <span className="set-type-legend-icon" style={{ color: "var(--text-muted)" }}><Minus size={13} /></span>
-                      <span><strong>Normal</strong> — serie estándar</span>
+                      <span><strong>Normal</strong> — Serie estándar.</span>
                     </div>
                     <div className="set-type-legend-item">
                       <span className="set-type-legend-icon" style={{ color: "#f97316" }}><Flame size={13} /></span>
-                      <span><strong>Calentamiento</strong> — peso bajo, antes de las series principales</span>
+                      <span><strong>Calentamiento</strong> — Peso bajo, antes de las series principales.</span>
                     </div>
                     <div className="set-type-legend-item">
                       <span className="set-type-legend-icon" style={{ color: "#ef4444" }}><Zap size={13} /></span>
-                      <span><strong>Fallo</strong> — llevás la serie hasta no poder más</span>
+                      <span><strong>Fallo</strong> — Llevás la serie hasta no poder más.</span>
                     </div>
                     <div className="set-type-legend-item">
                       <span className="set-type-legend-icon" style={{ color: "#3b82f6" }}><ArrowDownToLine size={13} /></span>
-                      <span><strong>Drop-set</strong> — bajás el peso y seguís sin descanso</span>
+                      <span><strong>Drop-set</strong> — Bajás el peso y seguís sin descanso.</span>
                     </div>
                   </div>
                 </div>
