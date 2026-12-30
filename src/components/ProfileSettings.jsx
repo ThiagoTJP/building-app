@@ -1,6 +1,7 @@
 // src/components/ProfileSettings.jsx
 import { useUserPrefs } from "../hooks/useUserPrefs";
-import { LogOut, ChevronRight, Zap, Hash, Tag, ChevronDown, ChevronUp, Timer, Flame, ArrowDownToLine, Minus } from "lucide-react";
+import { GoogleIcon } from "./AuthGate";
+import { LogOut, Loader, UserCircle, ChevronRight, Zap, Hash, Tag, ChevronDown, ChevronUp, Timer, Flame, ArrowDownToLine, Minus } from "lucide-react";
 
 function Toggle({ on, onToggle }) {
   return (
@@ -15,7 +16,7 @@ function Toggle({ on, onToggle }) {
   );
 }
 
-export function ProfileSettings({ user, uid, onLogout }) {
+export function ProfileSettings({ user, uid, onLogin, loggingIn, onLogout }) {
   const { prefs, setPref } = useUserPrefs(uid);
 
   return (
@@ -27,11 +28,26 @@ export function ProfileSettings({ user, uid, onLogout }) {
         {user.photoURL && (
           <img src={user.photoURL} alt="avatar" className="profile-avatar" referrerPolicy="no-referrer" />
         )}
+        {user.isGuest && <UserCircle size={40} className="auth-logo-icon" />}
         <div className="profile-info">
           <span className="profile-name">{user.displayName ?? "Usuario"}</span>
-          <span className="profile-email">{user.email}</span>
+          <span className="profile-email">{user.isGuest ? "Sin cuenta" : user.email}</span>
         </div>
       </div>
+
+      {/* Invitado: ofrecer pasar a una cuenta */}
+      {user.isGuest && (
+        <div className="guest-card">
+          <p className="guest-card-text">
+            Tus datos están solo en este dispositivo. Si borrás los datos del navegador o cambiás de celular, se pierden.
+            Con Google quedan guardados en la nube y podés pasar lo que ya registraste.
+          </p>
+          <button className="btn-google" onClick={onLogin} disabled={loggingIn}>
+            {loggingIn ? <Loader size={18} className="spin" /> : <GoogleIcon />}
+            Continuar con Google
+          </button>
+        </div>
+      )}
 
       {/* Preferencias */}
       <div className="prefs-section">
@@ -144,7 +160,7 @@ export function ProfileSettings({ user, uid, onLogout }) {
       {/* Cerrar sesión */}
       <button className="logout-btn" onClick={onLogout}>
         <LogOut size={16} />
-        Cerrar sesión
+        {user.isGuest ? "Salir del modo invitado" : "Cerrar sesión"}
         <ChevronRight size={16} className="logout-chevron" />
       </button>
     </div>

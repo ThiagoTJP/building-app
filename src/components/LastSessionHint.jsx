@@ -2,6 +2,8 @@
 // Muestra el historial reciente de un ejercicio específico dentro del formulario
 import { useMemo } from "react";
 import { History } from "lucide-react";
+import { workoutDay, formatDay } from "../utils/dates";
+import { maxWeight, weightLabel } from "../utils/sets";
 
 export function LastSessionHint({ exerciseId, workouts }) {
   // Buscar las últimas 2 sesiones donde aparece este ejercicio
@@ -10,13 +12,10 @@ export function LastSessionHint({ exerciseId, workouts }) {
     for (const w of workouts) {
       const entry = (w.entries ?? []).find((e) => e.exerciseId === exerciseId);
       if (!entry?.sets?.length) continue;
-      const d = w.date?.toDate ? w.date.toDate() : new Date(w.date);
       results.push({
-        date:    d,
-        dateStr: d.toLocaleDateString("es-AR", { day: "numeric", month: "short" }),
+        dateStr: formatDay(workoutDay(w), { day: "numeric", month: "short" }),
         sets:    entry.sets,
-        maxKg:   Math.max(...entry.sets.map((s) => s.weight ?? 0)),
-        totalR:  entry.sets.reduce((sum, s) => sum + (s.reps ?? 0), 0),
+        maxKg:   maxWeight(entry.sets),
       });
       if (results.length === 2) break; // solo las 2 más recientes
     }
@@ -38,11 +37,11 @@ export function LastSessionHint({ exerciseId, workouts }) {
             <div className="last-session-sets">
               {s.sets.map((set, si) => (
                 <span key={si} className="last-session-set">
-                  {set.reps}×{set.weight}kg
+                  {set.reps}×{weightLabel(set.weight)}
                 </span>
               ))}
             </div>
-            <span className="last-session-max">Max {s.maxKg}kg</span>
+            {s.maxKg > 0 && <span className="last-session-max">Max {s.maxKg}kg</span>}
           </div>
         ))}
       </div>

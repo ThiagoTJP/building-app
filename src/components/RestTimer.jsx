@@ -1,5 +1,5 @@
 // src/components/RestTimer.jsx
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Timer, X, Play, RotateCcw, Plus, Minus } from "lucide-react";
 
 const PRESETS = [
@@ -9,15 +9,40 @@ const PRESETS = [
   { label: "2min", secs: 120 },
 ];
 
+// Aviso sonoro. El navegador solo permite sonido si el audio se crea al tocar la pantalla,
+// por eso se prepara al iniciar el timer y no al terminar.
+function createAlarm() {
+  const Context = window.AudioContext ?? window.webkitAudioContext;
+  if (!Context) return null;
+  const ctx   = new Context();
+  const close = () => { if (ctx.state !== "closed") ctx.close(); };
+  return {
+    ring() {
+      [0, 0.25, 0.5].forEach((delay) => {
+        const osc  = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = 880;
+        gain.gain.value     = 0.2;
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.15);
+      });
+      setTimeout(close, 1500);
+    },
+    close,
+  };
+}
+
 export function RestTimer() {
   const [open, setOpen]           = useState(false);
   const [preset, setPreset]       = useState(90);
   const [remaining, setRemaining] = useState(null);
-  const [running, setRunning]     = useState(false);
+  const [endAt, setEndAt]         = useState(null);   // hora de fin (ms); null = detenido
   const [customMode, setCustomMode] = useState(false);   // mostrar editor custom
   const [customMins, setCustomMins] = useState(3);       // minutos
   const [customSecs, setCustomSecs] = useState(0);       // segundos
-  const intervalRef                 = useRef(null);
+  const alarmRef                    = useRef(null);
+  const running                     = endAt !== null;
 
   // Ref para siempre tener la versión más reciente de start() sin closure stale
   const startRef = useRef(null);
@@ -26,35 +51,36 @@ export function RestTimer() {
   useEffect(() => {
     const handler = () => {
       const lastSecs = parseInt(localStorage.getItem("timer_last_secs") || "90", 10);
-      if (startRef.current) startRef.current(lastSecs);
+      if (startRef.current) startRef.current(lastSecs, { showPanel: false }); // no tapar el formulario
     };
     window.addEventListener("start-timer", handler);
     return () => window.removeEventListener("start-timer", handler);
   }, []); // solo se registra una vez, pero usa startRef que siempre apunta a start()
 
+  // Se compara contra la hora de fin en lugar de restar segundos: con la pantalla bloqueada
+  // el navegador frena los intervalos y la cuenta se atrasaba
   useEffect(() => {
-    if (running && remaining > 0) {
-      intervalRef.current = setInterval(() => {
-        setRemaining((r) => {
-          if (r <= 1) {
-            clearInterval(intervalRef.current);
-            setRunning(false);
-            if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]);
-            return 0;
-          }
-          return r - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(intervalRef.current);
-  }, [running]);
+    if (endAt === null) return;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+      setRemaining(left);
+      if (left > 0) return;
+      setEndAt(null);
+      navigator.vibrate?.([200, 100, 200, 100, 400]);
+      alarmRef.current?.ring();
+    };
+    const id = setInterval(tick, 250);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
+  }, [endAt]);
 
-  const start = (secs) => {
-    clearInterval(intervalRef.current);
+  const start = (secs, { showPanel = true } = {}) => {
+    alarmRef.current?.close();
+    alarmRef.current = createAlarm();
     setPreset(secs);
     setRemaining(secs);
-    setRunning(true);
-    setOpen(true);
+    setEndAt(Date.now() + secs * 1000);
+    if (showPanel) setOpen(true);
     setCustomMode(false);
     localStorage.setItem("timer_last_secs", String(secs));
   };
@@ -69,8 +95,9 @@ export function RestTimer() {
   };
 
   const reset = () => {
-    clearInterval(intervalRef.current);
-    setRunning(false);
+    alarmRef.current?.close();
+    alarmRef.current = null;
+    setEndAt(null);
     setRemaining(null);
   };
 

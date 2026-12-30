@@ -2,7 +2,8 @@
 import { useState, useMemo } from "react";
 import { useWorkouts } from "../hooks/useFirestore";
 import { WorkoutDetailModal } from "./WorkoutLogger";
-import { Flame, ChevronDown } from "lucide-react";
+import { dayKey, dayToDate, todayKey, workoutDay, formatDay } from "../utils/dates";
+import { Flame, ChevronDown, ChevronRight, X } from "lucide-react";
 
 const DAYS   = ["L","M","X","J","V","S","D"];
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -15,13 +16,12 @@ export function CalendarView({ uid }) {
 
   // Workout seleccionado para ver detalle
   const [selectedWorkout, setSelectedWorkout] = useState(null);
+  // Día con más de un entrenamiento: primero se elige cuál ver
+  const [selectedDay, setSelectedDay] = useState(null);
 
   const yearRange = useMemo(() => {
     if (!workouts.length) return [now.getFullYear()];
-    const years = workouts.map((w) => {
-      const d = w.date?.toDate ? w.date.toDate() : new Date(w.date);
-      return d.getFullYear();
-    });
+    const years = workouts.map((w) => dayToDate(workoutDay(w)).getFullYear());
     const min = Math.min(...years);
     const max = now.getFullYear();
     const range = [];
@@ -29,55 +29,40 @@ export function CalendarView({ uid }) {
     return range;
   }, [workouts]);
 
-  // Map de fecha → workout para lookup O(1)
-  const workoutByDay = useMemo(() => {
+  // Día → entrenamientos de ese día
+  const workoutsByDay = useMemo(() => {
     const map = {};
-    workouts.forEach((w) => {
-      const d = w.date?.toDate ? w.date.toDate() : new Date(w.date);
-      const key = d.toISOString().split("T")[0];
-      // Si hay varios en el mismo día, quedarse con el más reciente
-      if (!map[key]) map[key] = w;
-    });
+    workouts.forEach((w) => { (map[workoutDay(w)] ??= []).push(w); });
     return map;
   }, [workouts]);
 
-  const trainedDays = useMemo(() => {
-    const s = new Set();
-    workouts.forEach((w) => {
-      const d = w.date?.toDate ? w.date.toDate() : new Date(w.date);
-      if (d.getFullYear() === year && d.getMonth() === month)
-        s.add(d.toISOString().split("T")[0]);
-    });
-    return s;
-  }, [workouts, year, month]);
-
+  // Si todavía no entrenaste hoy, la racha se cuenta hasta ayer: el día no terminó
   const streak = useMemo(() => {
-    const trained = new Set(workouts.map((w) => {
-      const d = w.date?.toDate ? w.date.toDate() : new Date(w.date);
-      return d.toISOString().split("T")[0];
-    }));
-    let count = 0;
     const cursor = new Date();
-    while (trained.has(cursor.toISOString().split("T")[0])) {
+    if (!workoutsByDay[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+    let count = 0;
+    while (workoutsByDay[dayKey(cursor)]) {
       count++;
       cursor.setDate(cursor.getDate() - 1);
     }
     return count;
-  }, [workouts]);
+  }, [workoutsByDay]);
 
-  const monthTotal  = trainedDays.size;
+  const keyOf       = (d) => dayKey(new Date(year, month, d));
+  const monthPrefix = keyOf(1).slice(0, 7);
+  const monthTotal  = Object.keys(workoutsByDay).filter((key) => key.startsWith(monthPrefix)).length;
   const startDow    = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const todayStr    = now.toISOString().split("T")[0];
-  const dayKey = (d) => `${year}-${String(month+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  const todayStr    = todayKey();
 
   const cells = [];
   for (let i = 0; i < startDow; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
   const handleDayClick = (key) => {
-    const w = workoutByDay[key];
-    if (w) setSelectedWorkout(w);
+    const list = workoutsByDay[key];
+    if (list.length === 1) setSelectedWorkout(list[0]);
+    else                   setSelectedDay(key);
   };
 
   return (
@@ -126,8 +111,8 @@ export function CalendarView({ uid }) {
         ))}
         {cells.map((d, i) => {
           if (d === null) return <div key={`e${i}`} />;
-          const key     = dayKey(d);
-          const trained = trainedDays.has(key);
+          const key     = keyOf(d);
+          const trained = !!workoutsByDay[key];
           const isToday = key === todayStr;
           return (
             <div
@@ -149,6 +134,31 @@ export function CalendarView({ uid }) {
         <span className="cal-legend-dot today" /><span>Hoy</span>
         <span style={{ color: "var(--text-muted)", fontSize: 11 }}>· Tocá un día para ver el detalle</span>
       </div>
+
+      {/* Elegir entre varios entrenamientos del mismo día */}
+      {selectedDay && (
+        <div className="modal-overlay" onClick={() => setSelectedDay(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <span className="modal-title">{formatDay(selectedDay, { day: "numeric", month: "long" })}</span>
+              <button className="btn-icon" onClick={() => setSelectedDay(null)}><X size={18} /></button>
+            </div>
+            <ul className="picker-list">
+              {(workoutsByDay[selectedDay] ?? []).map((w) => (
+                <li key={w.id}>
+                  <button className="picker-item" onClick={() => { setSelectedDay(null); setSelectedWorkout(w); }}>
+                    <span className="picker-item-name">{w.routineName}</span>
+                    <span className="picker-item-meta">
+                      <span className="picker-count">{w.entries?.length ?? 0} ejercicios</span>
+                    </span>
+                    <ChevronRight size={15} className="picker-arrow" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
 
       {/* Modal detalle del workout */}
       {selectedWorkout && (

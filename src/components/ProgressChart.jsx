@@ -7,10 +7,13 @@ import {
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
 import { ChevronDown, Loader } from "lucide-react";
+import { workoutDay, weekStart, formatDay } from "../utils/dates";
+import { workingSets, maxWeight } from "../utils/sets";
 
 // ── Constantes ─────────────────────────────────────────────────────────────
 
 const PERIODS = [
+  { id: "day",   label: "Día"    },
   { id: "week",  label: "Semana" },
   { id: "month", label: "Mes"    },
   { id: "year",  label: "Año"    },
@@ -26,20 +29,19 @@ const PALETTE = [
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function groupKey(date, period) {
-  if (period === "week")
-    return date.toISOString().split("T")[0];
-  if (period === "month")
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-  return String(date.getFullYear());
+// day es "AAAA-MM-DD"; las claves ordenan igual que las fechas
+function groupKey(day, period) {
+  if (period === "day")   return day;
+  if (period === "week")  return weekStart(day);
+  if (period === "month") return day.slice(0, 7);
+  return day.slice(0, 4);
 }
 
-function formatLabel(date, period) {
-  if (period === "week")
-    return date.toLocaleDateString("es-AR", { day: "2-digit", month: "short" });
-  if (period === "month")
-    return date.toLocaleDateString("es-AR", { month: "short", year: "2-digit" });
-  return String(date.getFullYear());
+function formatLabel(key, period) {
+  if (period === "day")   return formatDay(key, { day: "2-digit", month: "short" });
+  if (period === "week")  return `Sem ${formatDay(key, { day: "2-digit", month: "short" })}`;
+  if (period === "month") return formatDay(`${key}-01`, { month: "short", year: "2-digit" });
+  return key;
 }
 
 // hex con alpha para fill de barras
@@ -82,6 +84,16 @@ export function ProgressChart({ uid }) {
   const [showKg, setShowKg]         = useState(true);
   const [showReps, setShowReps]     = useState(true);
 
+  // Ejercicios borrados que siguen en el historial: su progreso se puede seguir viendo
+  const deletedExercises = useMemo(() => {
+    const known = new Set(exercises.map((ex) => ex.id));
+    const found = new Map();
+    workouts.forEach((w) => (w.entries ?? []).forEach((e) => {
+      if (!known.has(e.exerciseId) && !found.has(e.exerciseId)) found.set(e.exerciseId, e.exerciseName);
+    }));
+    return exercises.length ? [...found] : []; // sin la lista cargada, todos parecerían borrados
+  }, [workouts, exercises]);
+
   // ── Procesar datos ──────────────────────────────────────────────────────
 
   const chartData = useMemo(() => {
@@ -91,23 +103,22 @@ export function ProgressChart({ uid }) {
 
     workouts.forEach((w) => {
       const entry = (w.entries ?? []).find((e) => e.exerciseId === exerciseId);
-      if (!entry?.sets?.length) return;
+      const sets  = workingSets(entry?.sets);
+      if (!sets.length) return;
 
-      const d   = w.date?.toDate ? w.date.toDate() : new Date(w.date);
-      const key = groupKey(d, period);
+      const key      = groupKey(workoutDay(w), period);
+      const maxKg    = maxWeight(sets);
+      const totalRep = sets.reduce((sum, s) => sum + (s.reps ?? 0), 0);
 
-      const maxKg    = Math.max(...entry.sets.map((s) => s.weight ?? 0));
-      const totalRep = entry.sets.reduce((sum, s) => sum + (s.reps ?? 0), 0);
-
-      if (!groups[key]) groups[key] = { key, date: d, kgVals: [], repVals: [] };
+      if (!groups[key]) groups[key] = { key, kgVals: [], repVals: [] };
       groups[key].kgVals.push(maxKg);
       groups[key].repVals.push(totalRep);
     });
 
     return Object.values(groups)
-      .sort((a, b) => a.date - b.date)
+      .sort((a, b) => a.key.localeCompare(b.key))
       .map((g) => ({
-        label: formatLabel(g.date, period),
+        label: formatLabel(g.key, period),
         kg:    Math.max(...g.kgVals),
         reps:  g.repVals.reduce((s, v) => s + v, 0),
       }));
@@ -138,6 +149,9 @@ export function ProgressChart({ uid }) {
               <option value="">— Seleccioná —</option>
               {exercises.map((ex) => (
                 <option key={ex.id} value={ex.id}>{ex.name}</option>
+              ))}
+              {deletedExercises.map(([id, name]) => (
+                <option key={id} value={id}>{name} (borrado)</option>
               ))}
             </select>
             <ChevronDown size={16} className="select-icon" />

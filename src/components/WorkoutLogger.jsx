@@ -1,34 +1,15 @@
 // src/components/WorkoutLogger.jsx
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useExercises, useRoutines, useWorkouts, updateWorkoutDoc } from "../hooks/useFirestore";
+import { loadDraft, saveDraft, clearDraft } from "../data/draft";
+import { GUEST_UID } from "../data/guestStore";
+import { notifyError } from "../data/sync";
+import { todayKey, workoutDay, formatDay } from "../utils/dates";
+import { emptySet, hasLoadedSets, buildEntries, maxWeight, weightLabel } from "../utils/sets";
 import { Plus, Trash2, CheckCircle, Loader, ChevronDown, X, Pencil, Eye, BellOff, Bell, Flame, Zap, ArrowDownToLine, Minus } from "lucide-react";
 import { LastSessionHint } from "./LastSessionHint";
 import { PRModal } from "./PRModal";
-
-const getToday = () => new Date().toISOString().split("T")[0];
-
-// ── Persistencia del formulario en localStorage ────────────────────────────
-const LS_FORM_KEY = "wl_draft";
-
-function loadDraft() {
-  try {
-    const raw = localStorage.getItem(LS_FORM_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-
-function saveDraft(routineId, date, entries, notes) {
-  try {
-    localStorage.setItem(LS_FORM_KEY, JSON.stringify({ routineId, date, entries, notes }));
-  } catch {}
-}
-
-function clearDraft() {
-  localStorage.removeItem(LS_FORM_KEY);
-}
-const emptySet = () => ({ reps: "", weight: "", type: "normal", rpe: "" });
-
 
 // ── Tipos de serie ─────────────────────────────────────────────────────────
 const SET_TYPES = [
@@ -46,20 +27,21 @@ function cycleType(current) {
 
 // ── Modal detalle / edición ────────────────────────────────────────────────
 export function WorkoutDetailModal({ workout, uid, onClose }) {
-  const d   = workout.date?.toDate ? workout.date.toDate() : new Date(workout.date);
-  const fmt = d.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const day = workoutDay(workout);
+  const fmt = formatDay(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
   const [editing, setEditing]   = useState(false);
-  const [editDate, setEditDate]   = useState(d.toISOString().split("T")[0]);
+  const [editDate, setEditDate]   = useState(day);
   const [editNotes, setEditNotes]   = useState(workout.notes ?? "");
   const [editEntries, setEditEntries] = useState(
     (workout.entries ?? []).map((e) => ({
       ...e,
-      sets: e.sets.map((s) => ({ reps: String(s.reps), weight: String(s.weight) })),
+      sets: e.sets.map((s) => ({ ...s, reps: String(s.reps), weight: String(s.weight ?? 0) })),
     }))
   );
   const [saving, setSaving]   = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError]     = useState("");
 
   const handleSetChange = (eIdx, sIdx, field, val) =>
     setEditEntries((prev) =>
@@ -73,14 +55,21 @@ export function WorkoutDetailModal({ workout, uid, onClose }) {
   const removeSet = (eIdx, sIdx) => setEditEntries((prev) => prev.map((entry, ei) => ei !== eIdx ? entry : { ...entry, sets: entry.sets.filter((_, si) => si !== sIdx) }));
 
   const handleSave = async () => {
+    if (!editDate) { setError("Elegí la fecha del entrenamiento."); return; }
+    const { entries, error: missing } = buildEntries(editEntries);
+    setError(missing ?? "");
+    if (missing) return;
+
     setSaving(true);
-    const payload = editEntries.map((e) => ({
-      exerciseId:   e.exerciseId,
-      exerciseName: e.exerciseName,
-      sets: e.sets.filter((s) => s.reps !== "" && s.weight !== "").map((s) => ({ reps: Number(s.reps), weight: Number(s.weight) })),
-    })).filter((e) => e.sets.length > 0);
-    await updateWorkoutDoc(uid, workout.id, { date: editDate, entries: payload, notes: editNotes.trim() });
-    setSaving(false);
+    try {
+      await updateWorkoutDoc(uid, workout.id, { date: editDate, entries, notes: editNotes.trim() });
+    } catch (err) {
+      console.error("No se pudo editar el entrenamiento:", err);
+      notifyError("No se pudieron guardar los cambios. Probá de nuevo.");
+      return;
+    } finally {
+      setSaving(false);
+    }
     setSuccess(true);
     setTimeout(() => { setSuccess(false); onClose(); }, 1200);
   };
@@ -139,8 +128,8 @@ export function WorkoutDetailModal({ workout, uid, onClose }) {
                   <span className="set-number">#{sIdx + 1}</span>
                   {editing ? (
                     <>
-                      <input className="input small" type="number" min="1" value={s.reps} onChange={(e) => handleSetChange(eIdx, sIdx, "reps", e.target.value)} />
-                      <input className="input small" type="number" min="0" step="0.5" value={s.weight} onChange={(e) => handleSetChange(eIdx, sIdx, "weight", e.target.value)} />
+                      <input className="input small" type="number" inputMode="numeric" min="1" value={s.reps} onChange={(e) => handleSetChange(eIdx, sIdx, "reps", e.target.value)} />
+                      <input className="input small" type="number" inputMode="decimal" min="0" step="any" value={s.weight} onChange={(e) => handleSetChange(eIdx, sIdx, "weight", e.target.value)} />
                       {editEntries[eIdx].sets.length > 1 && (
                         <button className="btn-icon danger" onClick={() => removeSet(eIdx, sIdx)}><Trash2 size={13} /></button>
                       )}
@@ -148,7 +137,7 @@ export function WorkoutDetailModal({ workout, uid, onClose }) {
                   ) : (
                     <>
                       <span className="detail-val">{s.reps}</span>
-                      <span className="detail-val">{s.weight} kg</span>
+                      <span className="detail-val">{weightLabel(s.weight)}</span>
                       {/* Retrocompatible: solo muestra badges si existen */}
                       <span className="detail-badges">
                         {s.type && s.type !== "normal" && (
@@ -169,6 +158,7 @@ export function WorkoutDetailModal({ workout, uid, onClose }) {
           ))}
         </div>
 
+        {editing && error && <p className="form-error" role="alert">{error}</p>}
         {editing && (
           <button className="btn-primary full" onClick={handleSave} disabled={saving}>
             {saving ? <Loader size={15} className="spin" /> : <CheckCircle size={15} />}
@@ -182,48 +172,65 @@ export function WorkoutDetailModal({ workout, uid, onClose }) {
 
 // ── Componente principal ───────────────────────────────────────────────────
 export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoTimer = false }) {
-  const { exercises }  = useExercises(uid);
+  const { exercises, loading: loadingExercises } = useExercises(uid);
   const { routines }   = useRoutines(uid);
   const { workouts, loading, addWorkout, deleteWorkout } = useWorkouts(uid);
 
-  // Restaurar borrador guardado al montar
-  const draft = loadDraft();
+  // Restaurar borrador guardado al montar. Su fecha solo vale si había algo cargado.
+  const [draft] = useState(() => loadDraft(uid));
   const [routineId, setRoutineId] = useState(draft?.routineId ?? "");
-  const [date, setDate]           = useState(draft?.date      ?? getToday());
+  const [date, setDate]           = useState(() =>
+    draft && (draft.notes || hasLoadedSets(draft.entries)) ? draft.date : todayKey());
   const [entries, setEntries]     = useState(draft?.entries   ?? {});
   const [notes, setNotes]         = useState(draft?.notes     ?? "");
   const [notesOpen, setNotesOpen]   = useState(false);
   const [saving, setSaving]       = useState(false);
   const [success, setSuccess]     = useState(false);
+  const [error, setError]         = useState("");
   const [prRecords, setPrRecords]   = useState([]);
   const [prEnabled, setPrEnabled]   = useState(() => localStorage.getItem("pr_enabled") !== "false");
   const [detailWorkout, setDetailWorkout]   = useState(null);
   const [confirmDelete, setConfirmDelete]   = useState(null); // workoutId a eliminar
 
+  const started = notes !== "" || hasLoadedSets(entries);
+
   // Guardar borrador en localStorage cada vez que cambia el formulario
   useEffect(() => {
-    saveDraft(routineId, date, entries, notes);
-  }, [routineId, date, entries, notes]);
+    if (routineId || started) saveDraft(uid, { routineId, date, entries, notes });
+    else                      clearDraft(uid);
+  }, [uid, routineId, date, entries, notes, started]);
+
+  // Instalada, la app queda abierta de un día para otro: al volver, pasar la fecha a hoy
+  // salvo que haya algo cargado o que la persona haya elegido otra
+  const proposedDate = useRef(todayKey());
+  useEffect(() => {
+    const onVisible = () => {
+      const today = todayKey();
+      if (document.visibilityState !== "visible" || started || today === proposedDate.current) return;
+      const previous = proposedDate.current;
+      proposedDate.current = today;
+      setDate((d) => (d === previous ? today : d));
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [started]);
 
   const selectedRoutine  = routines.find((r) => r.id === routineId);
   const routineExercises = selectedRoutine
     ? (selectedRoutine.exerciseIds ?? []).map((id) => exercises.find((e) => e.id === id)).filter(Boolean)
     : [];
 
-  const handleRoutineChange = (id) => {
-    setRoutineId(id);
-    const routine = routines.find((r) => r.id === id);
-    if (!routine) { setEntries({}); return; }
-    const initial = {};
-    (routine.exerciseIds ?? []).forEach((exId) => { initial[exId] = [emptySet()]; });
-    setEntries(initial);
-  };
+  // Un ejercicio sin nada cargado (o recién agregado a la rutina) todavía no está en entries
+  const setsOf = (all, exId) => all[exId] ?? [emptySet()];
+
+  // Las series se guardan por ejercicio: cambiar de rutina y volver no pierde lo cargado
+  const handleRoutineChange = (id) => { setRoutineId(id); setError(""); };
 
   const handleSetChange = (exId, idx, field, value) =>
-    setEntries((prev) => ({ ...prev, [exId]: prev[exId].map((s, i) => i === idx ? { ...s, [field]: value } : s) }));
+    setEntries((prev) => ({ ...prev, [exId]: setsOf(prev, exId).map((s, i) => i === idx ? { ...s, [field]: value } : s) }));
 
-  const addSet    = (exId) => setEntries((prev) => ({ ...prev, [exId]: [...(prev[exId] ?? []), emptySet()] }));
-  const removeSet = (exId, idx) => setEntries((prev) => ({ ...prev, [exId]: prev[exId].filter((_, i) => i !== idx) }));
+  const addSet    = (exId) => setEntries((prev) => ({ ...prev, [exId]: [...setsOf(prev, exId), emptySet()] }));
+  const removeSet = (exId, idx) => setEntries((prev) => ({ ...prev, [exId]: setsOf(prev, exId).filter((_, i) => i !== idx) }));
 
   const fireTimer = () => {
     if (autoTimer) window.dispatchEvent(new CustomEvent("start-timer"));
@@ -232,44 +239,50 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!routineId || routineExercises.length === 0) return;
-    const entriesPayload = routineExercises
-      .map((ex) => ({
-        exerciseId:   ex.id,
-        exerciseName: ex.name,
-        sets: (entries[ex.id] ?? []).filter((s) => s.reps !== "" && s.weight !== "").map((s) => ({ reps: Number(s.reps), weight: Number(s.weight), type: s.type ?? "normal", rpe: s.rpe !== "" ? Number(s.rpe) : null })),
-      }))
-      .filter((e) => e.sets.length > 0);
-    if (entriesPayload.length === 0) return;
+
+    // Máximo histórico de un ejercicio
+    const previousMax = (exerciseId) => Math.max(0, ...workouts.map((w) =>
+      maxWeight((w.entries ?? []).find((e) => e.exerciseId === exerciseId)?.sets)));
+
+    const { entries: entriesPayload, error: missing } = buildEntries(
+      routineExercises.map((ex) => ({ exerciseId: ex.id, exerciseName: ex.name, sets: setsOf(entries, ex.id) })),
+      (exerciseId) => previousMax(exerciseId) > 0,
+    );
+    setError(missing ?? "");
+    if (missing) return;
 
     // ── Detectar récords personales ──────────────────────────────────────
     const newRecords = [];
     entriesPayload.forEach((entry) => {
-      const newMax = Math.max(...entry.sets.map((s) => s.weight));
-      // Buscar el máximo histórico anterior para este ejercicio
-      let prevMax = 0;
-      workouts.forEach((w) => {
-        const match = (w.entries ?? []).find((e) => e.exerciseId === entry.exerciseId);
-        if (match?.sets?.length) {
-          const m = Math.max(...match.sets.map((s) => s.weight ?? 0));
-          if (m > prevMax) prevMax = m;
-        }
-      });
+      const newMax  = maxWeight(entry.sets);
+      const prevMax = previousMax(entry.exerciseId);
       if (newMax > prevMax && prevMax > 0) {
         newRecords.push({ exerciseName: entry.exerciseName, prevMax, newMax });
       }
     });
 
     setSaving(true);
-    await addWorkout({ routineId, routineName: selectedRoutine.name, date, entries: entriesPayload, notes: notes.trim() });
-    setSaving(false);
+    try {
+      await addWorkout({ routineId, routineName: selectedRoutine.name, date, entries: entriesPayload, notes: notes.trim() });
+    } catch (err) {
+      console.error("No se pudo guardar el entrenamiento:", err);
+      notifyError("No se pudo guardar el entrenamiento. Lo que cargaste sigue en el formulario.");
+      return;
+    } finally {
+      setSaving(false);
+    }
     setSuccess(true);
     setEntries({});
     setNotes("");
     setRoutineId("");
-    clearDraft();
+    proposedDate.current = todayKey();
+    setDate(proposedDate.current);
     setTimeout(() => setSuccess(false), 2500);
     if (newRecords.length && prEnabled) setPrRecords(newRecords);
   };
+
+  // Sin señal queda en el dispositivo y Firestore lo sube al reconectar
+  const savedLabel = navigator.onLine || uid === GUEST_UID ? "¡Guardado!" : "Guardado. Se sube al volver la señal";
 
   const togglePR = () => {
     const next = !prEnabled;
@@ -309,7 +322,7 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
           <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
         </div>
 
-        {routineId && routineExercises.length === 0 && (
+        {routineId && !loadingExercises && routineExercises.length === 0 && (
           <p className="empty-state" style={{ padding: "4px 0" }}>
             Esta rutina no tiene ejercicios. Agregalos en la pestaña Rutinas.
           </p>
@@ -323,7 +336,7 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
             <LastSessionHint exerciseId={ex.id} workouts={workouts} />
 
             <div className="sets-list">
-              {(entries[ex.id] ?? [emptySet()]).map((s, idx) => (
+              {setsOf(entries, ex.id).map((s, idx) => (
                 <div key={idx} className={`set-row ${(showRIR || showSetType) ? "set-row-adv" : ""}`}>
                   <span className="set-number">#{idx + 1}</span>
 
@@ -344,9 +357,9 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
                   })()}
 
                   <div className="set-inputs">
-                    <input className="input small" type="number" min="1" placeholder="Reps"
+                    <input className="input small" type="number" inputMode="numeric" min="1" placeholder="Reps"
                       value={s.reps} onChange={(e) => handleSetChange(ex.id, idx, "reps", e.target.value)} />
-                    <input className="input small" type="number" min="0" step="0.5" placeholder="Kg"
+                    <input className="input small" type="number" inputMode="decimal" min="0" step="any" placeholder="Kg"
                       value={s.weight} onChange={(e) => handleSetChange(ex.id, idx, "weight", e.target.value)} />
                   </div>
 
@@ -365,7 +378,7 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
                     />
                   )}
 
-                  {(entries[ex.id] ?? []).length > 1 && (
+                  {setsOf(entries, ex.id).length > 1 && (
                     <button type="button" className="btn-icon danger" onClick={() => removeSet(ex.id, idx)}>
                       <Trash2 size={14} />
                     </button>
@@ -407,9 +420,11 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
           )}
         </div>
 
+        {error && <p className="form-error" role="alert">{error}</p>}
+
         <button className="btn-primary full" type="submit" disabled={saving || routineExercises.length === 0}>
           {saving ? <Loader size={16} className="spin" /> : <CheckCircle size={16} />}
-          {saving ? "Guardando…" : success ? "¡Guardado!" : "Guardar entrenamiento"}
+          {saving ? "Guardando…" : success ? savedLabel : "Guardar entrenamiento"}
         </button>
       </form>
 
@@ -422,7 +437,6 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
       ) : (
         <ul className="workout-list">
           {workouts.map((w) => {
-            const d         = w.date?.toDate ? w.date.toDate() : new Date(w.date);
             const totalSets = (w.entries ?? []).reduce((sum, e) => sum + (e.sets?.length ?? 0), 0);
             return (
               <li key={w.id} className="workout-item">
@@ -430,7 +444,7 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
                   <div className="workout-info">
                     <span className="workout-name">{w.routineName}</span>
                     <span className="workout-meta">
-                      {d.toLocaleDateString("es-AR")} · {w.entries?.length ?? 0} ejercicios · {totalSets} series
+                      {formatDay(workoutDay(w))} · {w.entries?.length ?? 0} ejercicios · {totalSets} series
                     </span>
                     {w.notes && (
                       <span className="workout-notes-preview">📝 {w.notes}</span>

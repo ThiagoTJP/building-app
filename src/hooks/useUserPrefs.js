@@ -2,6 +2,8 @@
 import { useState, useEffect } from "react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "../firebase";
+import { GUEST_UID, watchGuestData, setGuestPref } from "../data/guestStore";
+import { send } from "../data/sync";
 
 // Documento único por usuario: /users/{uid}/prefs/settings
 function prefsDoc(uid) {
@@ -29,12 +31,10 @@ export function useUserPrefs(uid) {
     autoTimer:        lsGet("auto_timer",    false),
   }));
 
-  // Sync desde Firestore (cross-device)
+  // Sync desde Firestore (cross-device) o desde el dispositivo si es invitado
   useEffect(() => {
     if (!uid) return;
-    const unsub = onSnapshot(prefsDoc(uid), (snap) => {
-      if (!snap.exists()) return;
-      const d = snap.data();
+    const apply = (d) => {
       const next = {
         advancedTracking: d.advancedTrackingEnabled ?? false,
         showRIR:          d.showRIR     ?? false,
@@ -46,8 +46,11 @@ export function useUserPrefs(uid) {
       localStorage.setItem("show_rir",        String(next.showRIR));
       localStorage.setItem("show_set_type",   String(next.showSetType));
       localStorage.setItem("auto_timer",       String(next.autoTimer));
-    });
-    return unsub;
+    };
+    if (uid === GUEST_UID) return watchGuestData((data) => apply(data.prefs));
+    return onSnapshot(prefsDoc(uid), (snap) => {
+      if (snap.exists()) apply(snap.data());
+    }, (err) => console.error("No se pudieron cargar las preferencias:", err));
   }, [uid]);
 
   // Escribir una sola preferencia
@@ -59,7 +62,8 @@ export function useUserPrefs(uid) {
     // Optimistic update
     setPrefs((prev) => ({ ...prev, [key]: val }));
     localStorage.setItem(lsKey, String(val));
-    await setDoc(prefsDoc(uid), { [fsKey]: val }, { merge: true });
+    if (uid === GUEST_UID) return setGuestPref(fsKey, val);
+    send(() => setDoc(prefsDoc(uid), { [fsKey]: val }, { merge: true }));
   };
 
   return { prefs, setPref };

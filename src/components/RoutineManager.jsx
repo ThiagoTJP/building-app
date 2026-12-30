@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useExercises, useRoutines } from "../hooks/useFirestore";
 import { CATEGORIES, DEFAULT_EXERCISES } from "../data/defaultExercises";
 import { TEMPLATES, LEVEL_COLORS } from "../constants/templates";
+import { ConfirmModal } from "./ConfirmModal";
 import { Trash2, Plus, Loader, ChevronDown, ChevronUp, X, ChevronRight, Check, Sparkles } from "lucide-react";
 
 // ── Modal agregar ejercicios ───────────────────────────────────────────────
@@ -120,6 +121,7 @@ function TemplateCard({ template, exercises, onUse }) {
   const resolved = template.exerciseNames.map((name) =>
     findExercise(exercises, name)
   ).filter(Boolean);
+  const missing = template.exerciseNames.length - resolved.length;
 
   const handleUse = async () => {
     setSaving(true);
@@ -168,7 +170,7 @@ function TemplateCard({ template, exercises, onUse }) {
                     return (
                       <>
                         {category && <span className="tpl-ex-cat">{category}</span>}
-                        <span className={`tpl-ex-name ${!found && !defaultEx ? "tpl-ex-missing" : ""}`}>
+                        <span className={`tpl-ex-name ${!found ? "tpl-ex-missing" : ""}`}>
                           {displayName}
                         </span>
                       </>
@@ -179,10 +181,18 @@ function TemplateCard({ template, exercises, onUse }) {
             })}
           </ul>
 
+          {resolved.length > 0 && missing > 0 && (
+            <p className="tpl-missing-hint">
+              {missing === 1
+                ? "El ejercicio tachado no se va a agregar porque lo borraste de tu lista."
+                : `Los ${missing} ejercicios tachados no se van a agregar porque los borraste de tu lista.`}
+            </p>
+          )}
+
           <button
             className={`btn-primary full tpl-use-btn ${done ? "tpl-use-done" : ""}`}
             onClick={handleUse}
-            disabled={saving || done}
+            disabled={saving || done || resolved.length === 0}
           >
             {saving ? (
               <><Loader size={15} className="spin" /> Guardando…</>
@@ -209,6 +219,7 @@ export function RoutineManager({ uid, onNavigateToMyRoutines }) {
   const [saving, setSaving]         = useState(false);
   const [expandedId, setExpandedId] = useState(null);
   const [showPickerFor, setShowPickerFor] = useState(null);
+  const [confirmRoutine, setConfirmRoutine] = useState(null); // rutina a eliminar
 
   const handleCreate = async () => {
     if (!name.trim()) return;
@@ -315,6 +326,15 @@ export function RoutineManager({ uid, onNavigateToMyRoutines }) {
             );
           })()}
 
+          {confirmRoutine && (
+            <ConfirmModal
+              title="¿Eliminar rutina?"
+              text={<><strong>"{confirmRoutine.name}"</strong> se eliminará. Los entrenamientos que ya registraste con ella no se borran.</>}
+              onCancel={() => setConfirmRoutine(null)}
+              onConfirm={() => { deleteRoutine(confirmRoutine.id); setConfirmRoutine(null); }}
+            />
+          )}
+
           {/* Lista de rutinas */}
           {loading ? (
             <div className="loading-state"><Loader size={24} className="spin" /></div>
@@ -348,7 +368,7 @@ export function RoutineManager({ uid, onNavigateToMyRoutines }) {
                         </div>
                         {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                       </button>
-                      <button className="btn-icon danger" onClick={() => deleteRoutine(routine.id)} title="Eliminar">
+                      <button className="btn-icon danger" onClick={() => setConfirmRoutine(routine)} title="Eliminar">
                         <Trash2 size={15} />
                       </button>
                     </div>

@@ -1129,6 +1129,23 @@ input[type="date"] { color-scheme: dark; }
 
 .btn-google:hover { border-color: var(--accent); background: var(--surface-2); }
 .btn-google:disabled { opacity: 0.6; cursor: default; }
+.btn-skip {
+  background: none;
+  border: none;
+  padding: 10px 16px;
+  color: var(--text-muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.btn-skip:hover { color: var(--text); }
+.btn-skip:disabled { opacity: 0.6; cursor: default; }
+.auth-error { font-size: 13px; color: var(--danger); line-height: 1.4; }
 .auth-disclaimer { font-size: 12px; color: var(--text-muted); opacity: 0.7; }
 
 /* ─── HEADER RIGHT ───────────────────────────────────────────────────────── */
@@ -1278,6 +1295,10 @@ input[type="date"] { color-scheme: dark; }
 .profile-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .profile-name { font-size: 16px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .profile-email { font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ─── GUEST CARD ─────────────────────────────────────────────────────────── */
+.guest-card { display: flex; flex-direction: column; gap: 14px; background: var(--accent-dim); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; }
+.guest-card-text { font-size: 13px; color: var(--text); line-height: 1.5; }
 
 /* ─── PREFS SECTION ──────────────────────────────────────────────────────── */
 .prefs-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
@@ -1487,7 +1508,7 @@ input[type="date"] { color-scheme: dark; }
 
 .tpl-ex-cat { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); }
 .tpl-ex-name { font-size: 13px; color: var(--text); font-weight: 500; }
-.tpl-ex-missing { color: var(--text-muted); }
+.tpl-ex-missing { color: var(--text-muted); text-decoration: line-through; }
 .tpl-missing-badge { font-size: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
 .tpl-use-btn { margin-top: 2px; }
 .tpl-use-done { background: var(--success) !important; }
@@ -1601,6 +1622,7 @@ input[type="date"] { color-scheme: dark; }
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 3px 10px 3px 3px;
+  color: var(--text-muted);
   cursor: pointer;
   transition: border-color 0.15s;
   flex-shrink: 0;
@@ -1610,6 +1632,7 @@ input[type="date"] { color-scheme: dark; }
 
 .profile-header-btn-active {
   border-color: var(--accent);
+  color: var(--accent);
   background: var(--accent-dim);
 }
 
@@ -1632,3 +1655,40 @@ input[type="date"] { color-scheme: dark; }
 .profile-header-btn-active .profile-header-label {
   color: var(--accent);
 }
+
+/* ─── ERRORES ────────────────────────────────────────────────────────────── */
+.form-error { font-size: 13px; color: #ff8a7a; line-height: 1.4; }
+
+.error-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 448px;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  padding: 10px 10px 10px 14px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.crash-state {
+  min-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+}
+
+.tpl-missing-hint { font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-bottom: 10px; }
