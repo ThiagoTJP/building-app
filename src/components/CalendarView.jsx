@@ -2,7 +2,7 @@
 import { useState, useMemo } from "react";
 import { useWorkouts } from "../hooks/useFirestore";
 import { WorkoutDetailModal } from "./WorkoutLogger";
-import { dayKey, dayToDate, todayKey, workoutDay, formatDay } from "../utils/dates";
+import { addDays, dayKey, dayToDate, todayKey, weekStart, workoutDay, formatDay } from "../utils/dates";
 import { Flame, ChevronDown, ChevronRight, X } from "lucide-react";
 
 const DAYS   = ["L","M","X","J","V","S","D"];
@@ -36,14 +36,16 @@ export function CalendarView({ uid }) {
     return map;
   }, [workouts]);
 
-  // Si todavía no entrenaste hoy, la racha se cuenta hasta ayer: el día no terminó
+  // Semanas seguidas con al menos un entrenamiento: los días de descanso no la cortan.
+  // Si en esta semana todavía no entrenaste, se cuenta hasta la anterior: la semana no terminó.
   const streak = useMemo(() => {
-    const cursor = new Date();
-    if (!workoutsByDay[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
+    const weeks = new Set(Object.keys(workoutsByDay).map(weekStart));
+    let week = weekStart(todayKey());
+    if (!weeks.has(week)) week = addDays(week, -7);
     let count = 0;
-    while (workoutsByDay[dayKey(cursor)]) {
+    while (weeks.has(week)) {
       count++;
-      cursor.setDate(cursor.getDate() - 1);
+      week = addDays(week, -7);
     }
     return count;
   }, [workoutsByDay]);
@@ -74,7 +76,7 @@ export function CalendarView({ uid }) {
         <div className="cal-stat">
           <Flame size={18} className="cal-stat-icon" />
           <span className="cal-stat-num">{streak}</span>
-          <span className="cal-stat-label">días seguidos</span>
+          <span className="cal-stat-label">{streak === 1 ? "semana seguida" : "semanas seguidas"}</span>
         </div>
         <div className="cal-stat-divider" />
         <div className="cal-stat">

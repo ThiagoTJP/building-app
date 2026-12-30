@@ -1,12 +1,12 @@
 // src/components/WorkoutLogger.jsx
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useExercises, useRoutines, useWorkouts, updateWorkoutDoc } from "../hooks/useFirestore";
 import { loadDraft, saveDraft, clearDraft } from "../data/draft";
 import { GUEST_UID } from "../data/guestStore";
 import { notifyError } from "../data/sync";
 import { todayKey, workoutDay, formatDay } from "../utils/dates";
-import { emptySet, hasLoadedSets, buildEntries, maxWeight, weightLabel } from "../utils/sets";
+import { emptySet, hasLoadedSets, buildEntries, maxWeight, weightLabel, suggestSets, nextSet } from "../utils/sets";
 import { Plus, Trash2, CheckCircle, Loader, ChevronDown, X, Pencil, Eye, BellOff, Bell, Flame, Zap, ArrowDownToLine, Minus } from "lucide-react";
 import { LastSessionHint } from "./LastSessionHint";
 import { PRModal } from "./PRModal";
@@ -220,16 +220,23 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
     ? (selectedRoutine.exerciseIds ?? []).map((id) => exercises.find((e) => e.id === id)).filter(Boolean)
     : [];
 
-  // Un ejercicio sin nada cargado (o recién agregado a la rutina) todavía no está en entries
-  const setsOf = (all, exId) => all[exId] ?? [emptySet()];
+  // Un ejercicio sin tocar todavía no está en entries: se proponen los pesos de su última sesión.
+  // El tipo de serie solo se propone si está a la vista.
+  const suggested = useMemo(
+    () => Object.fromEntries((selectedRoutine?.exerciseIds ?? []).map((id) => [id, suggestSets(workouts, id, showSetType)])),
+    [workouts, selectedRoutine, showSetType]
+  );
+  const setsOf = (all, exId) => all[exId] ?? suggested[exId] ?? [emptySet()];
 
   // Las series se guardan por ejercicio: cambiar de rutina y volver no pierde lo cargado
   const handleRoutineChange = (id) => { setRoutineId(id); setError(""); };
 
   const handleSetChange = (exId, idx, field, value) =>
-    setEntries((prev) => ({ ...prev, [exId]: setsOf(prev, exId).map((s, i) => i === idx ? { ...s, [field]: value } : s) }));
+    setEntries((prev) => ({ ...prev, [exId]: setsOf(prev, exId).map((s, i) => i !== idx ? s : {
+      ...s, [field]: value, suggested: field === "weight" ? false : s.suggested,
+    }) }));
 
-  const addSet    = (exId) => setEntries((prev) => ({ ...prev, [exId]: [...setsOf(prev, exId), emptySet()] }));
+  const addSet    = (exId) => setEntries((prev) => ({ ...prev, [exId]: [...setsOf(prev, exId), nextSet(setsOf(prev, exId))] }));
   const removeSet = (exId, idx) => setEntries((prev) => ({ ...prev, [exId]: setsOf(prev, exId).filter((_, i) => i !== idx) }));
 
   const fireTimer = () => {
@@ -359,7 +366,7 @@ export function WorkoutLogger({ uid, showRIR = false, showSetType = false, autoT
                   <div className="set-inputs">
                     <input className="input small" type="number" inputMode="numeric" min="1" placeholder="Reps"
                       value={s.reps} onChange={(e) => handleSetChange(ex.id, idx, "reps", e.target.value)} />
-                    <input className="input small" type="number" inputMode="decimal" min="0" step="any" placeholder="Kg"
+                    <input className={`input small ${s.suggested && s.reps === "" ? "input-suggested" : ""}`} type="number" inputMode="decimal" min="0" step="any" placeholder="Kg"
                       value={s.weight} onChange={(e) => handleSetChange(ex.id, idx, "weight", e.target.value)} />
                   </div>
 

@@ -21,9 +21,11 @@ export function dayToDate(key) {
 
 export const formatDay = (key, options) => dayToDate(key).toLocaleDateString("es-AR", options);
 
-// Lunes de la semana a la que pertenece el día
-export function weekStart(key) {
+export function addDays(key, days) {
   const d = dayToDate(key);
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setDate(d.getDate() + days);
   return dayKey(d);
 }
+
+// Lunes de la semana a la que pertenece el día
+export const weekStart = (key) => addDays(key, -((dayToDate(key).getDay() + 6) % 7));

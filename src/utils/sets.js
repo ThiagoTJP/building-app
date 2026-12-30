@@ -4,7 +4,27 @@
 export const emptySet = () => ({ reps: "", weight: "", type: "normal", rpe: "" });
 
 const filled   = (v) => v !== "" && v != null;
-const isLoaded = (s) => filled(s.reps) || filled(s.weight);
+// Un peso sugerido que nadie tocó no cuenta como cargado: esa serie todavía no se hizo
+const isLoaded = (s) => filled(s.reps) || (filled(s.weight) && !s.suggested);
+
+// Serie sin hacer, con el peso ya propuesto
+const suggestSet = (weight, type = "normal") => ({ ...emptySet(), weight: String(weight ?? 0), type, suggested: true });
+
+// Las series de la última sesión de un ejercicio, para completar solo las repeticiones.
+// workouts viene ordenado del más reciente al más viejo.
+export function suggestSets(workouts, exerciseId, keepType) {
+  for (const w of workouts) {
+    const sets = (w.entries ?? []).find((e) => e.exerciseId === exerciseId)?.sets;
+    if (sets?.length) return sets.map((s) => suggestSet(s.weight, keepType ? s.type : "normal"));
+  }
+  return [emptySet()];
+}
+
+// Serie que se suma a mano: repite el peso de la anterior
+export function nextSet(sets) {
+  const last = sets[sets.length - 1];
+  return last && filled(last.weight) ? suggestSet(last.weight) : emptySet();
+}
 
 export const hasLoadedSets = (entries) => Object.values(entries ?? {}).some((sets) => sets.some(isLoaded));
 

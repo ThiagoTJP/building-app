@@ -180,6 +180,7 @@ body {
 
 .input:focus { border-color: var(--accent); }
 .input.small { padding: 8px 10px; font-size: 14px; min-width: 0; }
+.input.input-suggested { color: var(--text-muted); }
 .input.select { appearance: none; cursor: pointer; padding-right: 32px; }
 
 .select-wrap { position: relative; }
@@ -1245,7 +1246,7 @@ input[type="date"] { color-scheme: dark; }
 .cal-stat { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cal-stat-icon { color: var(--accent); margin-bottom: 2px; }
 .cal-stat-num { font-family: 'Barlow Condensed', sans-serif; font-size: 28px; font-weight: 700; color: var(--accent); line-height: 1; }
-.cal-stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.cal-stat-label { text-align: center; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .cal-stat-divider { width: 1px; height: 36px; background: var(--border); flex-shrink: 0; }
 
 .cal-nav { display: flex; gap: 8px; align-items: center; }
